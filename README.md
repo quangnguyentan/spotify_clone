@@ -1,6 +1,7 @@
 # 🎵 Spotify Clone (Turborepo)
 
 Dự án **Spotify Clone** được xây dựng với:
+
 - **Monorepo**: [Turborepo](https://turbo.build/repo)
 - **Backend**: Node.js (Express/NestJS) + MongoDB
 - **Frontend**: Next.js (React)
@@ -10,6 +11,7 @@ Dự án **Spotify Clone** được xây dựng với:
 ---
 
 ## 🚀 Cấu trúc dự án
+
 ```
 .
 ├── apps
@@ -23,6 +25,7 @@ Dự án **Spotify Clone** được xây dựng với:
 ---
 
 ## ⚙️ Yêu cầu môi trường
+
 - Node.js >= 18
 - npm >= 9
 - MongoDB (local hoặc Atlas)
@@ -34,12 +37,14 @@ Dự án **Spotify Clone** được xây dựng với:
 ## 📦 Cài đặt
 
 ### 1. Clone project
+
 ```bash
 git clone https://github.com/quangnguyentan/spotify_clone.git
 cd spotify_clone
 ```
 
 ### 2. Cài đặt dependencies
+
 ```bash
 npm install
 ```
@@ -48,32 +53,20 @@ npm install
 
 ## ⚙️ Cấu hình môi trường
 
-Tạo file `.env` trong thư mục `apps/backend/.env`:
+Tạo `apps/backend/.env` và `apps/frontend/.env.local` từ các file `.env.example`
+tương ứng. Dùng publishable key và secret key của cùng một Clerk application.
+Không commit các file env chứa khóa thật.
 
-```env
-# Server
-PORT=8080
-
-# MongoDB
-MONGODB_URI=your_mongodb_connection_uri
-MONGODB_DB_NAME=spotify_clone
-
-# Clerk (Auth)
-CLERK_API_KEY=your_clerk_api_key
-CLERK_SECRET_KEY=your_clerk_secret_key
-NEXT_PUBLIC_CLERK_FRONTEND_API=your_clerk_frontend_api
-
-# Cloudinary
-CLOUD_NAME=your_cloud_name
-API_KEY=your_api_key
-API_SECRET=your_api_secret
-```
+Frontend dùng `NEXT_PUBLIC_BACKEND_URL` làm origin backend (không thêm `/api`).
+Backend dùng `FRONTEND_URLS` làm danh sách origin frontend, phân tách bằng dấu
+phẩy.
 
 ---
 
 ## 🚀 Chạy dự án
 
 Chạy tại thư mục root:
+
 ```bash
 npm run dev
 ```
@@ -86,16 +79,30 @@ Turbo sẽ tự động chạy song song cả **frontend** và **backend**.
 ---
 
 ## 🖼️ Tích hợp Cloudinary
+
 - Đăng ký tài khoản [Cloudinary](https://cloudinary.com/)
-- Lấy `CLOUD_NAME`, `API_KEY`, `API_SECRET`
+- Lấy `CLOUDINARY_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 - Cập nhật vào `apps/backend/.env`
 
 ---
 
 ## 🔑 Tích hợp Clerk
+
 - Đăng ký tài khoản [Clerk](https://clerk.com/)
-- Lấy `CLERK_API_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_FRONTEND_API`
-- Cập nhật vào `apps/backend/.env`
+- Đặt `CLERK_PUBLISHABLE_KEY` và `CLERK_SECRET_KEY` cho backend.
+- Đặt `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` và `CLERK_SECRET_KEY` cho frontend.
+- Hai ứng dụng phải dùng key thuộc cùng một Clerk application.
+
+## 🚀 Deploy Vercel và Render
+
+- **Render (backend):** đặt `FRONTEND_URLS` thành URL Vercel đầy đủ, ví dụ
+  `https://your-app.vercel.app`. Có thể thêm nhiều origin, phân tách bằng dấu phẩy.
+  Cấu hình thêm `MONGODB_URI`, `MONGODB_DB_NAME`, Clerk, Cloudinary và `ADMIN_EMAIL`.
+  Render tự cấp `PORT`.
+- **Vercel (frontend):** đặt `NEXT_PUBLIC_BACKEND_URL` thành origin Render,
+  ví dụ `https://your-api.onrender.com`, cùng `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`
+  và `CLERK_SECRET_KEY` trong Project Settings → Environment Variables.
+- Sau khi đổi biến, redeploy cả hai service. Không đặt secret key dưới tên biến
+  `NEXT_PUBLIC_*`.
 
 ---
-

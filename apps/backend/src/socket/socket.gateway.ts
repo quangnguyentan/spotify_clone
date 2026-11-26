@@ -10,11 +10,12 @@ import {
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { MessageService } from '../message/message.service';
+import { getFrontendOrigins } from '../shared/config/frontend-origins';
 
 @Injectable()
 @WebSocketGateway({
   cors: {
-    origin: 'http://localhost:3000',
+    origin: getFrontendOrigins(),
     credentials: true,
   },
 })

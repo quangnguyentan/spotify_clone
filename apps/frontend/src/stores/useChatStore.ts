@@ -4,6 +4,7 @@ import { Message } from "@/types/message.type";
 import { User } from "@/types/user.type";
 import { create } from "zustand";
 import { io, type Socket } from "socket.io-client";
+import { BACKEND_URL } from "@/lib/backendUrl";
 
 interface ActivityUpdate {
   userId: string;
@@ -30,10 +31,7 @@ interface ChatStore {
   setSelectedUser: (user: User | null) => void;
 }
 
-const baseURL =
-  process.env.NODE_ENV === "development" ? "http://localhost:8080" : "/";
-
-const socket = io(baseURL, {
+const socket = io(BACKEND_URL, {
   autoConnect: false,
   withCredentials: true,
 });

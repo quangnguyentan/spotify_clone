@@ -1,7 +1,6 @@
 import axios from "axios";
+import { BACKEND_URL } from "@/lib/backendUrl";
+
 export const axiosInstance = axios.create({
-  baseURL:
-    process.env.NODE_ENV === "development"
-      ? "http://localhost:8080/api"
-      : "/api",
+  baseURL: `${BACKEND_URL}/api`,
 });
