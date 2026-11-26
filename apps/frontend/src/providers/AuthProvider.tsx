@@ -2,7 +2,7 @@
 import { axiosInstance } from "@/lib/axios";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useChatStore } from "@/stores/useChatStore";
-import { useAuth } from "@clerk/clerk-react";
+import { useAuth, useUser } from "@clerk/clerk-react";
 import { Loader } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -13,34 +13,67 @@ const updateApiToken = (token: string | null) => {
 };
 
 const AuthProvider = ({ children }: { children: React.ReactNode }) => {
-  const { getToken, userId } = useAuth();
+  const { getToken, userId, isLoaded: isAuthLoaded } = useAuth();
+  const { user, isLoaded: isUserLoaded } = useUser();
   const [loading, setLoading] = useState(true);
   const { checkAdminStatus } = useAuthStore();
   const { initSocket, disconnectSocket } = useChatStore();
 
   useEffect(() => {
-    const initAuth = async () => {
+    let isActive = true;
+    if (!isAuthLoaded || !isUserLoaded) {
+      return;
+    }
+
+    const initializeAuth = async () => {
       try {
         const token = await getToken();
+        if (!isActive) return;
         updateApiToken(token);
-        if (token) {
+
+        if (token && userId) {
+          if (user) {
+            try {
+              await axiosInstance.post("/auth/callback", {
+                fullName: user.fullName ?? user.username ?? "Spotify User",
+                imageUrl: user.imageUrl,
+              });
+            } catch {
+              console.error("Failed to sync authenticated user.");
+            }
+          }
           await checkAdminStatus();
-          // init socket
-          if (userId) initSocket(userId);
+          if (isActive) initSocket(userId);
+        } else {
+          disconnectSocket();
         }
-      } catch (error: any) {
+      } catch {
+        console.error("Unable to initialize authentication.");
         updateApiToken(null);
-        console.log("Error in auth provider", error);
+        disconnectSocket();
       } finally {
-        setLoading(false);
+        if (isActive) setLoading(false);
       }
     };
 
-    initAuth();
+    void initializeAuth();
 
-    // clean up
-    return () => disconnectSocket();
-  }, [getToken, userId, checkAdminStatus, initSocket, disconnectSocket]);
+    return () => {
+      isActive = false;
+      disconnectSocket();
+    };
+  }, [
+    getToken,
+    userId,
+    user?.fullName,
+    user?.imageUrl,
+    user?.username,
+    isAuthLoaded,
+    isUserLoaded,
+    checkAdminStatus,
+    initSocket,
+    disconnectSocket,
+  ]);
 
   if (loading)
     return (

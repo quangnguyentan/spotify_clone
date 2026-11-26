@@ -1,14 +1,15 @@
+import { Injectable, Logger } from '@nestjs/common';
 import {
-  WebSocketGateway,
+  ConnectedSocket,
+  MessageBody,
   OnGatewayConnection,
   OnGatewayDisconnect,
   SubscribeMessage,
-  MessageBody,
+  WebSocketGateway,
   WebSocketServer,
-  ConnectedSocket,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Injectable, Logger } from '@nestjs/common';
+import { MessageService } from '../message/message.service';
 
 @Injectable()
 @WebSocketGateway({
@@ -22,27 +23,26 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
   server: Server;
 
   private readonly logger = new Logger(SocketGateway.name);
-  private readonly userSockets = new Map<string, string>(); // { userId: socketId }
-  private readonly userActivities = new Map<string, string>(); // { userId: activity }
+  private readonly userSockets = new Map<string, Set<string>>();
+  private readonly userActivities = new Map<string, string>();
+
+  constructor(private readonly messageService: MessageService) {}
 
   handleConnection(socket: Socket) {
     this.logger.log(`Client connected: ${socket.id}`);
   }
 
   handleDisconnect(socket: Socket) {
-    let disconnectedUserId: string | undefined;
+    const userId = socket.data.userId as string | undefined;
+    if (userId) {
+      const sockets = this.userSockets.get(userId);
+      sockets?.delete(socket.id);
 
-    for (const [userId, socketId] of this.userSockets.entries()) {
-      if (socketId === socket.id) {
-        disconnectedUserId = userId;
+      if (sockets?.size === 0) {
         this.userSockets.delete(userId);
         this.userActivities.delete(userId);
-        break;
+        this.server.emit('user_disconnected', userId);
       }
-    }
-
-    if (disconnectedUserId) {
-      this.server.emit('user_disconnected', disconnectedUserId);
     }
 
     this.logger.log(`Client disconnected: ${socket.id}`);
@@ -51,58 +51,76 @@ export class SocketGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('user_connected')
   handleUserConnected(
     @MessageBody() userId: string,
-    @ConnectedSocket() socket: Socket, // <-- socket đúng cách
+    @ConnectedSocket() socket: Socket,
   ) {
-    this.userSockets.set(userId, socket.id);
-    this.userActivities.set(userId, 'Idle');
+    if (!userId?.trim()) {
+      return;
+    }
 
-    this.server.emit('user_connected', userId);
+    const sockets = this.userSockets.get(userId) ?? new Set<string>();
+    const isFirstConnection = sockets.size === 0;
+    sockets.add(socket.id);
+    this.userSockets.set(userId, sockets);
+    socket.data.userId = userId;
+    socket.join(userId);
+
+    if (!this.userActivities.has(userId)) {
+      this.userActivities.set(userId, 'Idle');
+    }
+
+    if (isFirstConnection) {
+      this.server.emit('user_connected', userId);
+    }
     socket.emit('users_online', Array.from(this.userSockets.keys()));
     this.server.emit('activities', Array.from(this.userActivities.entries()));
   }
 
   @SubscribeMessage('update_activity')
   handleUpdateActivity(
-    @MessageBody() payload: { userId: string; activity: string },
+    @MessageBody() payload: { activity: string },
+    @ConnectedSocket() socket: Socket,
   ) {
-    const { userId, activity } = payload;
-    this.userActivities.set(userId, activity);
-    this.server.emit('activity_updated', { userId, activity });
+    const userId = socket.data.userId as string | undefined;
+    if (!userId || !payload?.activity) {
+      return;
+    }
+
+    this.userActivities.set(userId, payload.activity);
+    this.server.emit('activity_updated', {
+      userId,
+      activity: payload.activity,
+    });
   }
 
   @SubscribeMessage('send_message')
   async handleSendMessage(
-    @MessageBody()
-    data: {
-      senderId: string;
-      receiverId: string;
-      content: string;
-    },
+    @MessageBody() data: { receiverId: string; content: string },
+    @ConnectedSocket() socket: Socket,
   ) {
+    const senderId = socket.data.userId as string | undefined;
+    const receiverId = data?.receiverId?.trim();
+    const content = data?.content?.trim();
+
+    if (!senderId || !receiverId || !content) {
+      socket.emit('message_error', 'Không thể gửi tin nhắn lúc này.');
+      return;
+    }
+
     try {
-      // Replace with actual DB call (e.g., via a service)
-      const message = {
-        id: Date.now().toString(),
-        senderId: data.senderId,
-        receiverId: data.receiverId,
-        content: data.content,
-        timestamp: new Date(),
-      };
+      const message = await this.messageService.create({
+        senderId,
+        receiverId,
+        content,
+      });
 
-      const receiverSocketId = this.userSockets.get(data.receiverId);
-      if (receiverSocketId) {
-        this.server.to(receiverSocketId).emit('receive_message', message);
-      }
-
-      const senderSocketId = this.userSockets.get(data.senderId);
-      if (senderSocketId) {
-        this.server.to(senderSocketId).emit('message_sent', message);
-      }
-    } catch (err) {
-      const senderSocketId = this.userSockets.get(data.senderId);
-      if (senderSocketId) {
-        this.server.to(senderSocketId).emit('message_error', err.message);
-      }
+      this.server.to(receiverId).emit('receive_message', message);
+      this.server.to(senderId).emit('message_sent', message);
+    } catch (error) {
+      this.logger.error(
+        'Failed to save chat message',
+        error instanceof Error ? error.stack : undefined,
+      );
+      socket.emit('message_error', 'Gửi tin nhắn thất bại. Vui lòng thử lại.');
     }
   }
 }

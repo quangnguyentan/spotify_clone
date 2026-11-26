@@ -14,11 +14,14 @@ const FriendsActivity = () => {
   }, [fetchUsers, user]);
 
   return (
-    <div className="h-full bg-zinc-900 rounded-lg flex flex-col">
-      <div className="p-4 flex justify-between items-center border-b border-zinc-800">
-        <div className="flex items-center gap-2">
-          <Users className="size-5 shrink-0" />
-          <h2 className="font-semibold">What they're listening to</h2>
+    <div className="flex h-full flex-col rounded-xl border border-white/[0.06] bg-[#121212]">
+      <div className="flex items-center gap-3 border-b border-white/[0.06] px-4 py-4">
+        <div className="flex size-9 items-center justify-center rounded-full bg-white/[0.07]">
+          <Users className="size-4 text-zinc-300" />
+        </div>
+        <div className="min-w-0">
+          <h2 className="truncate text-sm font-semibold">Bạn bè đang nghe</h2>
+          <p className="mt-0.5 text-xs text-zinc-500">Hoạt động gần đây</p>
         </div>
       </div>
 
@@ -33,7 +36,7 @@ const FriendsActivity = () => {
             return (
               <div
                 key={user._id}
-                className="cursor-pointer hover:bg-zinc-800/50 p-3 rounded-md transition-colors group"
+                className="group cursor-pointer rounded-xl p-3 transition-colors hover:bg-white/[0.06]"
               >
                 <div className="flex items-start gap-3">
                   <div className="relative">
@@ -51,7 +54,7 @@ const FriendsActivity = () => {
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm text-white">
+                      <span className="truncate text-sm font-medium text-white">
                         {user.fullName}
                       </span>
                       {isPlaying && (
@@ -61,7 +64,7 @@ const FriendsActivity = () => {
 
                     {isPlaying ? (
                       <div className="mt-1">
-                        <div className="mt-1 text-sm text-white font-medium truncate">
+                        <div className="mt-1 truncate text-sm font-medium text-white">
                           {activity.replace("Playing ", "").split(" by ")[0]}
                         </div>
                         <div className="text-xs text-zinc-400 truncate">
@@ -69,7 +72,9 @@ const FriendsActivity = () => {
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-1 text-xs text-zinc-400">Idle</div>
+                      <div className="mt-1 text-xs text-zinc-500">
+                        Đang nghỉ
+                      </div>
                     )}
                   </div>
                 </div>
@@ -98,10 +103,10 @@ const LoginPrompt = () => (
 
     <div className="space-y-2 max-w-[250px]">
       <h3 className="text-lg font-semibold text-white">
-        See What Friends Are Playing
+        Khám phá bạn bè đang nghe
       </h3>
       <p className="text-sm text-zinc-400">
-        Login to discover what music your friends are enjoying right now
+        Đăng nhập để xem bạn bè đang nghe những giai điệu nào.
       </p>
     </div>
   </div>

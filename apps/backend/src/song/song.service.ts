@@ -31,6 +31,7 @@ export class SongService {
           artist: 1,
           imageUrl: 1,
           audioUrl: 1,
+          lyrics: 1,
         },
       },
     ]);
@@ -47,6 +48,7 @@ export class SongService {
           artist: 1,
           imageUrl: 1,
           audioUrl: 1,
+          lyrics: 1,
         },
       },
     ]);
@@ -63,6 +65,7 @@ export class SongService {
           artist: 1,
           imageUrl: 1,
           audioUrl: 1,
+          lyrics: 1,
         },
       },
     ]);

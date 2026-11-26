@@ -15,17 +15,21 @@ const PlayButton = ({ song }: { song: Song }) => {
 
   return (
     <Button
-      size={"icon"}
+      aria-label={
+        isCurrentSong && isPlaying
+          ? `Tạm dừng ${song.title}`
+          : `Phát ${song.title}`
+      }
+      size="icon"
       onClick={handlePlay}
-      className={`absolute bottom-3 right-2 bg-green-500 hover:bg-green-400 hover:scale-105 transition-all 
-				opacity-0 translate-y-2 group-hover:translate-y-0 ${
-          isCurrentSong ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-        }`}
+      className={`absolute bottom-3 right-3 translate-y-1 rounded-full bg-emerald-400 text-black opacity-0 shadow-xl transition-all hover:scale-105 hover:bg-emerald-300 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100 ${
+        isCurrentSong ? "translate-y-0 opacity-100" : ""
+      }`}
     >
       {isCurrentSong && isPlaying ? (
-        <Pause className="size-5 text-black" />
+        <Pause className="size-5" />
       ) : (
-        <Play className="size-5 text-black" />
+        <Play className="ml-0.5 size-5" fill="currentColor" />
       )}
     </Button>
   );

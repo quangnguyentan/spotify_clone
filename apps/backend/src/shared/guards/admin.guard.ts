@@ -11,7 +11,8 @@ import { clerkClient } from '@clerk/express';
 export class AdminGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest();
-    const userId = request.auth?.userId;
+    const auth = request.auth();
+    const userId = auth?.userId;
 
     if (!userId) {
       throw new UnauthorizedException('Unauthorized');

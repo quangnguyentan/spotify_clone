@@ -1,104 +1,177 @@
 "use client";
-import Topbar from "@/components/Topbar";
-import { useChatStore } from "@/stores/useChatStore";
+
+import { useEffect, useRef } from "react";
 import { useUser } from "@clerk/clerk-react";
-import { useEffect } from "react";
+import { MessagesSquare } from "lucide-react";
+import Topbar from "@/components/Topbar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useChatStore } from "@/stores/useChatStore";
 import UsersList from "@/modules/chat/ui/components/UsersList";
 import ChatHeader from "@/modules/chat/ui/components/ChatHeader";
 import MessageInput from "@/modules/chat/ui/components/MessageInput";
 
-const formatTime = (date: string) => {
-  return new Date(date).toLocaleTimeString("en-US", {
+const formatTime = (date: string) =>
+  new Date(date).toLocaleTimeString("vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
-    hour12: true,
   });
-};
 
 const ChatPage = () => {
   const { user } = useUser();
-  const { messages, selectedUser, fetchUsers, fetchMessages } = useChatStore();
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const {
+    messages,
+    selectedUser,
+    fetchUsers,
+    fetchMessages,
+    isLoadingMessages,
+    error,
+  } = useChatStore();
 
   useEffect(() => {
-    if (user) fetchUsers();
+    if (user) {
+      void fetchUsers();
+    }
   }, [fetchUsers, user]);
 
   useEffect(() => {
-    if (selectedUser) fetchMessages(selectedUser.clerkId);
+    if (selectedUser) {
+      void fetchMessages(selectedUser.clerkId);
+    }
   }, [selectedUser, fetchMessages]);
 
-  console.log({ messages });
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages.length, selectedUser?.clerkId]);
 
   return (
-    <main className="h-full rounded-lg bg-gradient-to-b from-zinc-800 to-zinc-900 overflow-hidden">
+    <main className="flex h-full flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top_left,_rgba(29,185,84,0.08),_transparent_34%)]">
       <Topbar />
 
-      <div className="grid lg:grid-cols-[300px_1fr] grid-cols-[80px_1fr] h-[calc(100vh-180px)]">
-        <UsersList />
+      <div className="min-h-0 flex-1 p-3 sm:p-5">
+        <section className="grid h-full min-h-0 grid-rows-[minmax(0,0.42fr)_minmax(0,0.58fr)] overflow-hidden rounded-2xl border border-white/[0.08] bg-[#111] shadow-2xl shadow-black/30 md:grid-cols-[300px_minmax(0,1fr)] md:grid-rows-1 xl:grid-cols-[340px_minmax(0,1fr)]">
+          <UsersList />
 
-        {/* chat message */}
-        <div className="flex flex-col h-full">
-          {selectedUser ? (
-            <>
-              <ChatHeader />
+          <section
+            aria-label="Cuộc trò chuyện"
+            className="flex min-h-0 min-w-0 flex-col bg-[#141414]/90"
+          >
+            {selectedUser ? (
+              <>
+                <ChatHeader />
 
-              {/* Messages */}
-              <ScrollArea className="h-[calc(100vh-340px)]">
-                <div className="p-4 space-y-4">
-                  {messages?.map((message) => (
-                    <div
-                      key={message._id}
-                      className={`flex items-start gap-3 ${
-                        message.senderId === user?.id ? "flex-row-reverse" : ""
-                      }`}
-                    >
-                      <Avatar className="size-8">
-                        <AvatarImage
-                          src={
-                            message.senderId === user?.id
-                              ? user.imageUrl
-                              : selectedUser.imageUrl
-                          }
-                        />
-                      </Avatar>
-
-                      <div
-                        className={`rounded-lg p-3 max-w-[70%]
-													${message.senderId === user?.id ? "bg-green-500" : "bg-zinc-800"}
-												`}
+                <ScrollArea className="min-h-0 flex-1">
+                  <div className="flex min-h-full flex-col justify-end gap-5 p-4 sm:p-6">
+                    {error && (
+                      <p
+                        role="alert"
+                        className="mx-auto max-w-lg rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-2 text-center text-sm text-red-200"
                       >
-                        <p className="text-sm">{message.content}</p>
-                        <span className="text-xs text-zinc-300 mt-1 block">
-                          {formatTime(message.createdAt)}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
+                        {error}
+                      </p>
+                    )}
 
-              <MessageInput />
-            </>
-          ) : (
-            <NoConversationPlaceholder />
-          )}
-        </div>
+                    {isLoadingMessages && messages.length === 0 && (
+                      <p className="py-8 text-center text-sm text-zinc-500">
+                        Đang tải tin nhắn...
+                      </p>
+                    )}
+
+                    {!isLoadingMessages && messages.length === 0 && (
+                      <div className="mx-auto flex max-w-sm flex-col items-center gap-3 py-12 text-center">
+                        <div className="grid size-14 place-items-center rounded-2xl bg-emerald-400/10 text-emerald-300">
+                          <MessagesSquare className="size-6" />
+                        </div>
+                        <p className="font-medium text-zinc-200">
+                          Bắt đầu cuộc trò chuyện
+                        </p>
+                        <p className="text-sm text-zinc-500">
+                          Gửi lời chào đầu tiên tới {selectedUser.fullName}.
+                        </p>
+                      </div>
+                    )}
+
+                    {messages.map((message) => {
+                      const isOwnMessage = message.senderId === user?.id;
+                      return (
+                        <div
+                          key={message._id}
+                          className={`flex items-end gap-2.5 ${
+                            isOwnMessage ? "flex-row-reverse" : ""
+                          }`}
+                        >
+                          <Avatar className="size-8 shrink-0 border border-white/10">
+                            <AvatarImage
+                              src={
+                                isOwnMessage
+                                  ? user?.imageUrl
+                                  : selectedUser.imageUrl
+                              }
+                            />
+                            <AvatarFallback>
+                              {(isOwnMessage
+                                ? user?.fullName
+                                : selectedUser.fullName
+                              )
+                                ?.trim()
+                                .charAt(0)
+                                .toUpperCase() ?? "?"}
+                            </AvatarFallback>
+                          </Avatar>
+
+                          <div
+                            className={`flex max-w-[82%] flex-col ${
+                              isOwnMessage ? "items-end" : "items-start"
+                            }`}
+                          >
+                            <div
+                              className={`rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm ${
+                                isOwnMessage
+                                  ? "rounded-br-md bg-emerald-500 text-black"
+                                  : "rounded-bl-md border border-white/[0.07] bg-[#242424] text-zinc-100"
+                              }`}
+                            >
+                              <p className="whitespace-pre-wrap break-words">
+                                {message.content}
+                              </p>
+                            </div>
+                            <time
+                              dateTime={message.createdAt}
+                              className="mt-1 px-1 text-[11px] text-zinc-500"
+                            >
+                              {formatTime(message.createdAt)}
+                            </time>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div ref={bottomRef} />
+                  </div>
+                </ScrollArea>
+
+                <MessageInput />
+              </>
+            ) : (
+              <NoConversationPlaceholder />
+            )}
+          </section>
+        </section>
       </div>
     </main>
   );
 };
+
 export default ChatPage;
 
 const NoConversationPlaceholder = () => (
-  <div className="flex flex-col items-center justify-center h-full space-y-6">
-    <img src="/spotify.png" alt="Spotify" className="size-16 animate-bounce" />
-    <div className="text-center">
-      <h3 className="text-zinc-300 text-lg font-medium mb-1">
-        No conversation selected
-      </h3>
-      <p className="text-zinc-500 text-sm">Choose a friend to start chatting</p>
+  <div className="flex h-full flex-col items-center justify-center px-6 text-center">
+    <div className="mb-5 grid size-16 place-items-center rounded-3xl bg-emerald-400/10 text-emerald-300">
+      <MessagesSquare className="size-7" />
     </div>
+    <h2 className="text-lg font-semibold text-white">Tin nhắn của bạn</h2>
+    <p className="mt-2 max-w-xs text-sm leading-6 text-zinc-500">
+      Chọn một người bạn ở danh sách bên trái để bắt đầu trò chuyện.
+    </p>
   </div>
 );

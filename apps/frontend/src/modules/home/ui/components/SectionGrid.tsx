@@ -2,6 +2,8 @@ import { Song } from "@/types/song.type";
 import { Button } from "@/components/ui/button";
 import PlayButton from "./PlayButton";
 import SectionGridSkeleton from "./SectionGridSkeleton";
+import { usePlayerStore } from "@/stores/usePlayerStore";
+import { Heart } from "lucide-react";
 
 type SectionGridProps = {
   title: string;
@@ -9,43 +11,80 @@ type SectionGridProps = {
   isLoading: boolean;
 };
 const SectionGrid = ({ songs, title, isLoading }: SectionGridProps) => {
+  const { playAlbum, likedSongIds, toggleLikedSong } = usePlayerStore();
+
   if (isLoading) return <SectionGridSkeleton />;
 
   return (
-    <div className="mb-8">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl sm:text-2xl font-bold">{title}</h2>
-        <Button
-          variant="link"
-          className="text-sm text-zinc-400 hover:text-white"
-        >
-          Show all
-        </Button>
+    <section>
+      <div className="mb-4 flex items-end justify-between gap-3">
+        <h2 className="text-xl font-bold tracking-tight sm:text-2xl">
+          {title}
+        </h2>
+        {songs.length > 1 && (
+          <Button
+            className="h-8 rounded-full px-3 text-xs text-zinc-400 hover:text-white"
+            onClick={() => playAlbum(songs)}
+            variant="ghost"
+          >
+            Phát tất cả
+          </Button>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {songs.map((song) => (
-          <div
-            key={song._id}
-            className="bg-zinc-800/40 p-4 rounded-md hover:bg-zinc-700/40 transition-all group cursor-pointer"
-          >
-            <div className="relative mb-4">
-              <div className="aspect-square rounded-md shadow-lg overflow-hidden">
-                <img
-                  src={song.imageUrl}
-                  alt={song.title}
-                  className="w-full h-full object-cover transition-transform duration-300 
-									group-hover:scale-105"
-                />
+      {songs.length === 0 ? (
+        <p className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-8 text-center text-sm text-zinc-500">
+          Chưa có bài hát phù hợp.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+          {songs.map((song) => (
+            <div
+              key={song._id}
+              className="group min-w-0 rounded-xl border border-white/[0.03] bg-white/[0.025] p-3 transition-colors hover:bg-white/[0.08] sm:p-4"
+            >
+              <div className="relative mb-3">
+                <div className="aspect-square overflow-hidden rounded-lg bg-white/[0.04] shadow-lg">
+                  <img
+                    src={song.imageUrl}
+                    alt={song.title}
+                    className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <button
+                  aria-label={
+                    likedSongIds.includes(song._id)
+                      ? `Bỏ thích ${song.title}`
+                      : `Thích ${song.title}`
+                  }
+                  className={`absolute right-2 top-2 flex size-8 translate-y-1 items-center justify-center rounded-full bg-black/65 text-white opacity-0 shadow transition-all hover:scale-105 hover:text-emerald-400 group-hover:translate-y-0 group-hover:opacity-100 focus-visible:translate-y-0 focus-visible:opacity-100 ${
+                    likedSongIds.includes(song._id)
+                      ? "translate-y-0 text-emerald-400 opacity-100"
+                      : ""
+                  }`}
+                  onClick={() => toggleLikedSong(song._id)}
+                  type="button"
+                >
+                  <Heart
+                    className="size-4"
+                    fill={
+                      likedSongIds.includes(song._id) ? "currentColor" : "none"
+                    }
+                  />
+                </button>
+                <PlayButton song={song} />
               </div>
-              <PlayButton song={song} />
+              <h3 className="truncate text-sm font-semibold text-white">
+                {song.title}
+              </h3>
+              <p className="mt-1 truncate text-xs text-zinc-400">
+                {song.artist}
+              </p>
             </div>
-            <h3 className="font-medium mb-2 truncate">{song.title}</h3>
-            <p className="text-sm text-zinc-400 truncate">{song.artist}</p>
-          </div>
-        ))}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 };
 export default SectionGrid;

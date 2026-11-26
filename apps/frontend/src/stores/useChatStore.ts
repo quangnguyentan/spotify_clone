@@ -1,18 +1,21 @@
+import axios from "axios";
 import { axiosInstance } from "@/lib/axios";
 import { Message } from "@/types/message.type";
 import { User } from "@/types/user.type";
 import { create } from "zustand";
-import { io } from "socket.io-client";
+import { io, type Socket } from "socket.io-client";
 
 interface ActivityUpdate {
   userId: string;
   activity: string;
 }
+
 interface ChatStore {
   users: User[];
-  isLoading: boolean;
+  isLoadingUsers: boolean;
+  isLoadingMessages: boolean;
   error: string | null;
-  socket: any;
+  socket: Socket;
   isConnected: boolean;
   onlineUsers: Set<string>;
   userActivities: Map<string, string>;
@@ -22,7 +25,7 @@ interface ChatStore {
   fetchUsers: () => Promise<void>;
   initSocket: (userId: string) => void;
   disconnectSocket: () => void;
-  sendMessage: (receiverId: string, senderId: string, content: string) => void;
+  sendMessage: (receiverId: string, content: string) => boolean;
   fetchMessages: (userId: string) => Promise<void>;
   setSelectedUser: (user: User | null) => void;
 }
@@ -31,111 +34,190 @@ const baseURL =
   process.env.NODE_ENV === "development" ? "http://localhost:8080" : "/";
 
 const socket = io(baseURL, {
-  autoConnect: false, // only connect if user is authenticated
+  autoConnect: false,
   withCredentials: true,
 });
+let activeUserId: string | null = null;
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  if (axios.isAxiosError(error)) {
+    if (error.response?.status === 401) {
+      return "Phiên đăng nhập Clerk không hợp lệ. Hãy đăng nhập lại và kiểm tra cấu hình khóa Clerk.";
+    }
+    const responseMessage = error.response?.data?.message;
+    return typeof responseMessage === "string" ? responseMessage : fallback;
+  }
+  return error instanceof Error ? error.message : fallback;
+};
+
+const appendConversationMessage = (message: Message) => {
+  const { selectedUser } = useChatStore.getState();
+  if (
+    !selectedUser ||
+    (message.senderId !== selectedUser.clerkId &&
+      message.receiverId !== selectedUser.clerkId)
+  ) {
+    return;
+  }
+
+  useChatStore.setState((state) => {
+    if (state.messages.some((item) => item._id === message._id)) {
+      return state;
+    }
+    return { messages: [...state.messages, message] };
+  });
+};
 
 export const useChatStore = create<ChatStore>((set, get) => ({
   users: [],
-  isLoading: false,
+  isLoadingUsers: false,
+  isLoadingMessages: false,
   error: null,
-  socket: socket,
+  socket,
   isConnected: false,
   onlineUsers: new Set(),
   userActivities: new Map(),
   messages: [],
   selectedUser: null,
 
-  setSelectedUser: (user) => set({ selectedUser: user }),
+  setSelectedUser: (user) =>
+    set({ selectedUser: user, messages: [], error: null }),
 
   fetchUsers: async () => {
-    set({ isLoading: true, error: null });
+    set({ isLoadingUsers: true, error: null });
     try {
-      const response = await axiosInstance.get("/users");
+      const response = await axiosInstance.get<User[]>("/users");
       set({ users: response.data });
-    } catch (error: any) {
-      set({ error: error.response.data.message });
+    } catch (error) {
+      set({
+        error: getErrorMessage(error, "Không thể tải danh sách người dùng."),
+      });
     } finally {
-      set({ isLoading: false });
+      set({ isLoadingUsers: false });
     }
   },
 
   initSocket: (userId) => {
-    if (!get().isConnected) {
-      socket.auth = { userId };
+    if (activeUserId && activeUserId !== userId && socket.active) {
+      socket.disconnect();
+    }
+
+    activeUserId = userId;
+    socket.auth = { userId };
+    if (!socket.active) {
       socket.connect();
-
-      socket.emit("user_connected", userId);
-
-      socket.on("users_online", (users: string[]) => {
-        set({ onlineUsers: new Set(users) });
-      });
-
-      socket.on("activities", (activities: [string, string][]) => {
-        set({ userActivities: new Map(activities) });
-      });
-
-      socket.on("user_connected", (userId: string) => {
-        set((state) => ({
-          onlineUsers: new Set([...state.onlineUsers, userId]),
-        }));
-      });
-
-      socket.on("user_disconnected", (userId: string) => {
-        set((state) => {
-          const newOnlineUsers = new Set(state.onlineUsers);
-          newOnlineUsers.delete(userId);
-          return { onlineUsers: newOnlineUsers };
-        });
-      });
-
-      socket.on("receive_message", (message: Message) => {
-        set((state) => ({
-          messages: [...state.messages, message],
-        }));
-      });
-
-      socket.on("message_sent", (message: Message) => {
-        set((state) => ({
-          messages: [...state.messages, message],
-        }));
-      });
-
-      socket.on("activity_updated", ({ userId, activity }: ActivityUpdate) => {
-        set((state) => {
-          const newActivities = new Map(state.userActivities);
-          newActivities.set(userId, activity);
-          return { userActivities: newActivities };
-        });
-      });
-
-      set({ isConnected: true });
     }
   },
 
   disconnectSocket: () => {
-    if (get().isConnected) {
+    if (socket.active) {
       socket.disconnect();
-      set({ isConnected: false });
     }
+    activeUserId = null;
+    socket.auth = {};
+    set({
+      isConnected: false,
+      onlineUsers: new Set(),
+      userActivities: new Map(),
+    });
   },
 
-  sendMessage: async (receiverId, senderId, content) => {
-    const socket = get().socket;
-    if (!socket) return;
+  sendMessage: (receiverId, content) => {
+    const normalizedContent = content.trim();
+    if (!normalizedContent) {
+      return false;
+    }
+    if (!socket.connected) {
+      set({ error: "Mất kết nối máy chủ chat. Vui lòng thử lại." });
+      return false;
+    }
 
-    socket.emit("send_message", { receiverId, senderId, content });
+    set({ error: null });
+    socket.emit("send_message", {
+      receiverId,
+      content: normalizedContent,
+    });
+    return true;
   },
 
-  fetchMessages: async (userId: string) => {
-    set({ isLoading: true, error: null });
+  fetchMessages: async (userId) => {
+    set({ isLoadingMessages: true, error: null });
     try {
-      const response = await axiosInstance.get(`/users/messages/${userId}`);
-      set({ messages: response.data });
-    } catch (error: any) {
-      set({ error: error.response.data.message });
+      const response = await axiosInstance.get<Message[]>(
+        `/users/messages/${encodeURIComponent(userId)}`,
+      );
+      if (get().selectedUser?.clerkId === userId) {
+        set({ messages: response.data });
+      }
+    } catch (error) {
+      if (get().selectedUser?.clerkId === userId) {
+        set({
+          error: getErrorMessage(error, "Không thể tải tin nhắn."),
+        });
+      }
     } finally {
-      set({ isLoading: false });
+      if (get().selectedUser?.clerkId === userId) {
+        set({ isLoadingMessages: false });
+      }
     }
   },
 }));
+
+socket.on("connect", () => {
+  useChatStore.setState({ isConnected: true, error: null });
+  if (activeUserId) {
+    socket.emit("user_connected", activeUserId);
+  }
+});
+
+socket.on("disconnect", () => {
+  useChatStore.setState({
+    isConnected: false,
+    onlineUsers: new Set(),
+    userActivities: new Map(),
+  });
+});
+
+socket.on("connect_error", () => {
+  useChatStore.setState({
+    isConnected: false,
+    error: "Không thể kết nối máy chủ chat.",
+  });
+});
+
+socket.on("users_online", (users: string[]) => {
+  useChatStore.setState({ onlineUsers: new Set(users) });
+});
+
+socket.on("activities", (activities: [string, string][]) => {
+  useChatStore.setState({ userActivities: new Map(activities) });
+});
+
+socket.on("user_connected", (userId: string) => {
+  useChatStore.setState((state) => ({
+    onlineUsers: new Set([...state.onlineUsers, userId]),
+  }));
+});
+
+socket.on("user_disconnected", (userId: string) => {
+  useChatStore.setState((state) => {
+    const onlineUsers = new Set(state.onlineUsers);
+    onlineUsers.delete(userId);
+    return { onlineUsers };
+  });
+});
+
+socket.on("receive_message", appendConversationMessage);
+socket.on("message_sent", appendConversationMessage);
+
+socket.on("message_error", (message: string) => {
+  useChatStore.setState({ error: message });
+});
+
+socket.on("activity_updated", ({ userId, activity }: ActivityUpdate) => {
+  useChatStore.setState((state) => {
+    const userActivities = new Map(state.userActivities);
+    userActivities.set(userId, activity);
+    return { userActivities };
+  });
+});

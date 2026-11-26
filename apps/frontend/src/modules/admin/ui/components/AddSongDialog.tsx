@@ -28,6 +28,7 @@ interface NewSong {
   artist: string;
   album: string;
   duration: string;
+  lyrics: string;
 }
 
 const AddSongDialog = () => {
@@ -40,6 +41,7 @@ const AddSongDialog = () => {
     artist: "",
     album: "",
     duration: "0",
+    lyrics: "",
   });
 
   const [files, setFiles] = useState<{
@@ -66,12 +68,15 @@ const AddSongDialog = () => {
       formData.append("title", newSong.title);
       formData.append("artist", newSong.artist);
       formData.append("duration", newSong.duration);
+      if (newSong.lyrics.trim()) {
+        formData.append("lyrics", newSong.lyrics.trim());
+      }
       if (newSong.album && newSong.album !== "none") {
         formData.append("albumId", newSong.album);
       }
 
-      formData.append("audioFile", files.audio);
-      formData.append("imageFile", files.image);
+      formData.append("audio", files.audio);
+      formData.append("image", files.image);
 
       await axiosInstance.post("/admin/songs", formData, {
         headers: {
@@ -84,6 +89,7 @@ const AddSongDialog = () => {
         artist: "",
         album: "",
         duration: "0",
+        lyrics: "",
       });
 
       setFiles({
@@ -203,6 +209,21 @@ const AddSongDialog = () => {
                 setNewSong({ ...newSong, artist: e.target.value })
               }
               className="bg-zinc-800 border-zinc-700"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="text-sm font-medium" htmlFor="song-lyrics">
+              Lyrics (optional)
+            </label>
+            <textarea
+              id="song-lyrics"
+              value={newSong.lyrics}
+              onChange={(e) =>
+                setNewSong({ ...newSong, lyrics: e.target.value })
+              }
+              className="min-h-28 w-full resize-y rounded-md border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              placeholder="Add lyrics you have permission to publish"
             />
           </div>
 

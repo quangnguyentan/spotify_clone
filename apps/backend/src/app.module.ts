@@ -11,7 +11,7 @@ import { StatModule } from './stat/stat.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MessageModule } from './message/message.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
-import { SocketGateway } from './socket/socket.gateway';
+import { SocketModule } from './socket/socket.module';
 import { Song, SongSchema } from './song/entities/song.entity';
 import { Album, AlbumSchema } from './album/entities/album.entity';
 import { SongSeedService } from './seeds/song-seed.service';
@@ -29,7 +29,7 @@ import { SeedService } from './seeds/seed.service';
         uri: process.env.MONGODB_URI,
         useNewUrlParser: true,
         useUnifiedTopology: true,
-        dbName: process.env.MONGODB_DB_NAME || 'spotify_clone ',
+        dbName: process.env.MONGODB_DB_NAME || 'spotify_clone',
       }),
     }),
     MongooseModule.forFeature([
@@ -43,9 +43,10 @@ import { SeedService } from './seeds/seed.service';
     AdminModule,
     StatModule,
     MessageModule,
+    SocketModule,
     CloudinaryModule,
   ],
   controllers: [AppController],
-  providers: [AppService, SocketGateway, SongSeedService, SeedService],
+  providers: [AppService, SongSeedService, SeedService],
 })
 export class AppModule {}

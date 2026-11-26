@@ -4,5 +4,6 @@ export class CreateSongDto {
   imageUrl: string;
   audioUrl: string;
   duration: number;
+  lyrics?: string;
   albumId: string;
 }

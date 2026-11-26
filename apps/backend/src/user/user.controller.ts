@@ -14,8 +14,9 @@ export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Get()
+  @UseGuards(AuthGuard)
   async getAllUsers(@Request() req: any, @Response() res: any) {
-    const currentUserId = req.auth.userId;
+    const currentUserId = req.user.userId;
     try {
       const users = await this.userService.getAllUsers(currentUserId);
       res.status(200).json(users);
@@ -34,7 +35,7 @@ export class UserController {
     @Request() req: any,
     @Response() res: any,
   ) {
-    const myId = req.auth.userId;
+    const myId = req.user.userId;
     try {
       const messages = await this.userService.getMessages(userId, myId);
       res.status(200).json(messages);

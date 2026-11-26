@@ -4,41 +4,30 @@ import { UpdateAuthDto } from './dto/update-auth.dto';
 import { InjectModel } from '@nestjs/mongoose';
 import { User } from 'src/user/entities/user.entity';
 import { Model } from 'mongoose';
-import { FileUploadService } from 'src/fileUpload/file-upload.service';
 
 @Injectable()
 export class AuthService {
   constructor(
     @InjectModel(User.name) private readonly userModel: Model<User>,
-    private readonly fileUploadService: FileUploadService,
   ) {}
 
-  async callbackAuth(
-    dto: CreateAuthDto,
-    image: Express.Multer.File,
-  ): Promise<User> {
-    const user = await this.userModel.findOne({ clerkId: dto?.clerkId });
-    let imageUrl: string;
-    if (image) {
-      try {
-        imageUrl = await this.fileUploadService.uploadFile(image);
-      } catch (error) {
-        throw new BadRequestException(
-          `Failed to upload image: ${error.message}`,
-        );
-      }
-    } else {
-      throw new BadRequestException('Image file is required');
+  async callbackAuth(clerkId: string, dto: CreateAuthDto): Promise<User> {
+    const fullName = dto.fullName?.trim();
+    const imageUrl = dto.imageUrl?.trim();
+    if (!fullName || !imageUrl) {
+      throw new BadRequestException(
+        'A user name and profile image are required.',
+      );
     }
-    let newUser;
-    if (!user) {
-      newUser = await this.userModel.create({
-        fullName: dto.fullName,
-        imageUrl,
-        clerkId: dto?.clerkId,
-      });
-    }
-    return newUser;
+
+    return this.userModel.findOneAndUpdate(
+      { clerkId },
+      {
+        $set: { fullName, imageUrl },
+        $setOnInsert: { clerkId },
+      },
+      { new: true, upsert: true, runValidators: true },
+    );
   }
 
   create(createAuthDto: CreateAuthDto) {

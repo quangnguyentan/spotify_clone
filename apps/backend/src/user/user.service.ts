@@ -18,7 +18,7 @@ export class UserService {
     });
   }
   async getMessages(userId: string, myId: string) {
-    await this.messageModel
+    return this.messageModel
       .find({
         $or: [
           { senderId: userId, receiverId: myId },

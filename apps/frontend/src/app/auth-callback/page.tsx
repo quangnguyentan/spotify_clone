@@ -1,3 +1,5 @@
+"use client";
+
 import { Card, CardContent } from "@/components/ui/card";
 import { axiosInstance } from "@/lib/axios";
 import { useUser } from "@clerk/clerk-react";
@@ -18,13 +20,11 @@ const AuthCallbackPage = () => {
         syncAttempted.current = true;
 
         await axiosInstance.post("/auth/callback", {
-          id: user.id,
-          firstName: user.firstName,
-          lastName: user.lastName,
+          fullName: user.fullName ?? user.username ?? "Spotify User",
           imageUrl: user.imageUrl,
         });
-      } catch (error) {
-        console.log("Error in auth callback", error);
+      } catch {
+        console.error("Error in auth callback.");
       } finally {
         navigate.push("/");
       }

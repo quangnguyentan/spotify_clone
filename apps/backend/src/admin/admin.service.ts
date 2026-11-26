@@ -44,24 +44,14 @@ export class AdminService {
       artist: dto.artist,
       albumId: dto.albumId,
       duration: dto.duration,
+      lyrics: dto.lyrics,
       imageUrl,
       audioUrl,
     });
     (await song).save();
-    if (dto.albumId) {
-      await this.albumModel.findByIdAndUpdate(dto.albumId, {
-        $push: { songs: (await song)?._id },
-      });
-    }
     return song;
   }
   async deleteSong(id: string) {
-    const song = await this.songModel.findById(id);
-    if (song?.albumId) {
-      await this.songModel.findByIdAndUpdate(song.albumId, {
-        $pull: { songs: song._id },
-      });
-    }
     return await this.songModel.findByIdAndDelete(id);
   }
   async createAlbum(dto: CreateAlbumDto, image: Express.Multer.File) {
